@@ -1,78 +1,265 @@
-import Image from "next/image";
-import { Geist, Geist_Mono } from "next/font/google";
+// src/pages/index.tsx
+"use client";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+import * as React from "react";
+import { useRouter } from "next/router";
+import { Box, Fade, Typography } from "@mui/material";
+import ImageOverlay from "@/components/UI/ImageOverlay";
+import { ASSETS } from "@/assets/assets";
+// import { ASSETS } from "@/assets/assets"; // لو عندك gif بالـ assets
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const VIDEO_URL =
+  "https://res.cloudinary.com/medcon-dam/video/upload/v1768555387/The%20Great%20Match/ui/Commentator_2_h1wfbu.mp4";
 
-export default function Home() {
+const POSTER_URL =
+  "https://res.cloudinary.com/medcon-dam/image/upload/v1768555604/The%20Great%20Match/ui/Commentator_Frame_1_00011_1_gtgtsq.jpg";
+
+// ✅ ضع gif هنا (رابط أو ASSETS)
+const LOADING_GIF =
+  "https://res.cloudinary.com/medcon-dam/image/upload/vYOUR_LOADING_GIF.gif"; // <-- غيره
+// OR: const LOADING_GIF = ASSETS.ui.loading_gif;
+
+function isMobileDevice() {
+  if (typeof window === "undefined") return false;
+
+  const ua = navigator.userAgent || "";
+  const isTouch = navigator.maxTouchPoints > 0;
+
+  const byUA = /iPhone|iPad|iPod|Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const byScreen = window.matchMedia?.("(max-width: 900px)").matches ?? false;
+
+  return byUA || (isTouch && byScreen);
+}
+
+export default function StartPage() {
+  const router = useRouter();
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+
+  const [started, setStarted] = React.useState(false);
+  const [ready, setReady] = React.useState(false);
+  const [fadeOut, setFadeOut] = React.useState(false);
+
+  const [blockedMobile, setBlockedMobile] = React.useState(false);
+
+  // ✅ page loading
+  const [pageLoading, setPageLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    setBlockedMobile(isMobileDevice());
+
+    // أول رندر: اعتبر الصفحة عم تحمل
+    // نخفيها عندما الصورة الأساسية تخلص تحميل
+    const img = new Image();
+    img.src = POSTER_URL;
+    img.onload = () => setPageLoading(false);
+    img.onerror = () => setPageLoading(false);
+  }, []);
+
+  const start = React.useCallback(async () => {
+    if (blockedMobile) return;
+    if (started) return;
+
+    setStarted(true);
+
+    const v = videoRef.current;
+    if (!v) return;
+
+    try {
+      v.currentTime = 0;
+      await v.play();
+      setReady(true);
+    } catch (e) {
+      setTimeout(async () => {
+        try {
+          await v.play();
+          setReady(true);
+        } catch {
+          router.push("/login");
+        }
+      }, 120);
+    }
+  }, [router, started, blockedMobile]);
+
+  const goLoginSmooth = React.useCallback(() => {
+    setFadeOut(true);
+    window.setTimeout(() => {
+      router.push("/login");
+    }, 420);
+  }, [router]);
+
+  React.useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+
+    const onEnded = () => goLoginSmooth();
+    v.addEventListener("ended", onEnded);
+    return () => v.removeEventListener("ended", onEnded);
+  }, [goLoginSmooth]);
+
   return (
-    <div
-      className={`${geistSans.className} ${geistMono.className} flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black`}
+    <Box
+      sx={{
+        position: "relative",
+        width: "100vw",
+        height: "100vh",
+        overflow: "hidden",
+        bgcolor: "#000",
+      }}
     >
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+      {/* ✅ Page loading overlay (before poster ready) */}
+      {pageLoading && (
+         <Box
+         sx={{
+           position: "fixed",
+           inset: 0,
+           zIndex: 99999,
+           display: "grid",
+           placeItems: "center",
+           backgroundColor: "rgba(0,0,0,0.55)",
+           backdropFilter: "blur(3px)",
+         }}
+       >
+         <Box
+           component="img"
+           src={ASSETS.ui.loading_gif} // ✅ change key to your gif path
+           alt="Loading..."
+           sx={{ width: "24vw", minWidth: 160, maxWidth: 320, height: "auto" }}
+         />
+       </Box>
+      )}
+
+      {/* Poster background (clickable) */}
+      <Box
+        role="button"
+        tabIndex={0}
+        onClick={start}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") start();
+        }}
+        sx={{
+          position: "absolute",
+          inset: 0,
+          cursor: blockedMobile ? "not-allowed" : started ? "default" : "pointer",
+          backgroundImage: `url(${POSTER_URL})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          transform: started ? "scale(1.01)" : "scale(1)",
+          transition: "transform 700ms ease",
+          filter: blockedMobile ? "grayscale(1) brightness(0.75)" : "none",
+        }}
+      >
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "radial-gradient(circle at 50% 60%, rgba(0,0,0,0.08), rgba(0,0,0,0.55))",
+          }}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the index.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </Box>
+
+      {/* Video layer */}
+      <Fade in={started} timeout={420}>
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            opacity: fadeOut ? 0 : 1,
+            transition: "opacity 420ms ease",
+          }}
+        >
+          <video
+            ref={videoRef}
+            src={VIDEO_URL}
+            playsInline
+            preload="auto"
+            muted={false}
+            controls={false}
+            poster={POSTER_URL}
+            onPlaying={() => setReady(true)} // ✅ extra safety
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              display: "block",
+              background: "black",
+            }}
+          />
+          <Box position={"absolute"} zIndex={999} top={20} right={20} width={200} height={70}>
+            <ImageOverlay src={ASSETS.buttons.skip} onClick={goLoginSmooth} />
+          </Box>
+          {/* ✅ Loading GIF while video starting */}
+
+        </Box>
+      </Fade>
+
+      {/* Mobile block overlay */}
+      {blockedMobile && (
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 50,
+            display: "grid",
+            placeItems: "center",
+            px: 3,
+            textAlign: "center",
+            backgroundColor: "rgba(0,0,0,0.65)",
+            backdropFilter: "blur(6px)",
+          }}
+        >
+          <Box
+            sx={{
+              width: "min(560px, 92vw)",
+              borderRadius: 3,
+              p: { xs: 2.5, md: 3 },
+              background: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.18)",
+              boxShadow: "0 18px 60px rgba(0,0,0,0.45)",
+            }}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs/pages/getting-started?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <Typography sx={{ color: "#fff", fontWeight: 900, fontSize: { xs: 20, md: 28 }, mb: 1.2 }}>
+              Please open on Desktop
+            </Typography>
+            <Typography sx={{ color: "rgba(255,255,255,0.9)", fontWeight: 700, fontSize: { xs: 14, md: 16 } }}>
+              This game is designed for desktop and cannot be opened on iPhone/mobile.
+              <br />
+              Please open it on a desktop browser.
+            </Typography>
+          </Box>
+        </Box>
+      )}
+      {started && !ready && (
+        <Box
+          sx={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 99999,
+            display: "grid",
+            placeItems: "center",
+            backgroundColor: "rgba(0,0,0,0.55)",
+            backdropFilter: "blur(3px)",
+          }}
+        >
+          <Box
+            component="img"
+            src={ASSETS.ui.loading_gif} // ✅ change key to your gif path
+            alt="Loading..."
+            sx={{ width: "24vw", minWidth: 160, maxWidth: 320, height: "auto" }}
+          />
+        </Box>
+      )}
+      {/* fade-out curtain */}
+      <Box
+        sx={{
+          position: "absolute",
+          inset: 0,
+          pointerEvents: "none",
+          opacity: fadeOut ? 1 : 0,
+          transition: "opacity 420ms ease",
+          backgroundColor: "#000",
+        }}
+      />
+    </Box>
   );
 }
